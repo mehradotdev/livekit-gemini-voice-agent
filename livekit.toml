@@ -1,0 +1,5 @@
+[project]
+  subdomain = "voice-agent-poc-vx6uvg6o"
+
+# This checkout is currently project-scoped only.
+# Create a new cloud agent before using `lk agent deploy`.
