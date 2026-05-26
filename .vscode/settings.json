@@ -1,0 +1,8 @@
+{
+  "chat.tools.terminal.autoApprove": {
+    "command": true,
+    "uv": true,
+    "true": true,
+    "pnpm": true
+  }
+}
