@@ -2,6 +2,8 @@
   "name": "gemini-live-poc",
   "version": "0.1.0",
   "private": true,
+  "author": "Mehra (https://github.com/mehradotdev)",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.0.0",
