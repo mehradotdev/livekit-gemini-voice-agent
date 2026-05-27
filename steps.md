@@ -74,7 +74,7 @@ LIVEKIT_URL=wss://your-project.livekit.cloud
 LIVEKIT_API_KEY=your_livekit_api_key
 LIVEKIT_API_SECRET=your_livekit_api_secret
 GOOGLE_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-2.5-flash-native-audio-preview-12-2025
+GEMINI_MODEL=gemini-3.1-flash-live-preview
 GEMINI_VOICE=Puck
 ```
 
@@ -95,7 +95,7 @@ Before placing a phone call, confirm these dashboard checks:
 - The LiveKit dispatch rule includes agent dispatch for `gemini-live-poc`.
 - The Vobiz inbound trunk uses the LiveKit origination URI as its Primary URI.
 
-When those checks are in place, call the Vobiz-backed phone number. The greeting should play immediately. You can test the built-in tools with requests such as:
+When those checks are in place, call the Vobiz-backed phone number. If the caller speaks first, the assistant responds on that first user turn. If the line stays silent for about one second after connect, the worker injects a synthetic `hi` into Gemini Live so the model can greet first with its own native live-audio response. You can test the built-in tools with requests such as:
 
 - _"What's the weather like in Paris right now?"_
 - _"Can you convert 150 US Dollars into Japanese Yen?"_
@@ -127,6 +127,13 @@ If the agent already exists in LiveKit Cloud but this checkout does not have a `
 lk agent config --id <existing-agent-id> .
 ```
 
+To view logs
+
+```bash
+lk agent logs
+lk agent logs ---log-type=build
+```
+
 This repo's Docker build runs `pnpm download-files` during image creation, so `package.json` must keep a working `download-files` script.
 
 If you deploy the worker to LiveKit Cloud, keep the dispatch rule agent name set to `gemini-live-poc` so inbound SIP calls continue to attach to the correct agent.
@@ -135,30 +142,32 @@ If you deploy the worker to LiveKit Cloud, keep the dispatch rule agent name set
 
 - If the phone rings for about 30 seconds and then the carrier says the number is invalid or not answered, the most likely cause is that the LiveKit dispatch rule does not include `gemini-live-poc` in `roomConfig.agents`.
 - If the call appears in Vobiz logs but not in LiveKit behavior, verify the Vobiz Primary URI points to the LiveKit SIP endpoint and that the inbound LiveKit trunk includes the same destination number.
-- If the call reaches LiveKit but no greeting plays, make sure `pnpm dev` is still running locally or that the agent was deployed successfully with `lk agent create`.
+- If the call reaches LiveKit and you hear more than about a second of silence after connect, make sure the worker is still running and the synthetic greeting trigger did not fail.
 
 ## 6. Notes on the implementation
 
 - The current code uses LiveKit's current Node agent runtime with `defineAgent` and `voice.AgentSession`.
-- Gemini runs as a realtime model through `@livekit/agents-plugin-google`.
+- Gemini runs as a realtime model through `@livekit/agents-plugin-google`, with `gemini-3.1-flash-live-preview` as the default model.
 - The agent enables Live API context window compression to control token growth in longer calls.
 - Weather and currency conversion are exposed as native function tools using `zod` schemas.
 - The tools use short HTTP timeouts to keep phone interactions responsive.
 - The spoken reply language is left open so the agent can follow the caller and behave as a multilingual assistant.
+- The call flow now waits up to about one second for real caller speech. If none arrives, the worker injects a synthetic `hi` audio turn into Gemini Live so the model can produce its own natural greeting.
+- The older remaining-time announcement feature has been removed from this repo.
 
-## 7. Gemini 3.1 limitations for this repo
+## 7. Gemini 3.1 operating notes
 
-This project currently defaults to `gemini-2.5-flash-native-audio-preview-12-2025` instead of `gemini-3.1-flash-live-preview`.
+This project now defaults to `gemini-3.1-flash-live-preview` permanently.
 
-That is intentional. The current agent flow depends on `session.generateReply()` to trigger the opening greeting immediately after the call connects. LiveKit's Google realtime plugin currently documents that `generateReply()` is not compatible with Gemini 3.1 realtime models, so that greeting flow can break if you switch models without changing the agent logic.
+That means the runtime no longer uses `session.generateReply()` for proactive greeting, reconnect prompts, reminder announcements, or other server-triggered speech. Instead, the system prompt steers the assistant to greet in its first normal spoken response, driven either by the caller's real first utterance or by a synthetic `hi` audio trigger if the line stays silent briefly after connect.
 
-Additional limitations called out by the LiveKit Gemini realtime documentation:
+Current limitations called out by the LiveKit Gemini realtime documentation that still matter for this repo:
 
-- `generateReply()` is not compatible with Gemini 3.1 realtime models. This affects explicit greetings, reconnect replies, post-tool follow-up turns, and other server-triggered responses.
+- `generateReply()` is not compatible with Gemini 3.1 realtime models, so proactive server-triggered speech is intentionally not part of this flow.
 - `update_instructions()` and `update_chat_ctx()` are not compatible with Gemini 3.1 in LiveKit realtime sessions.
 - Multi-agent handoffs that rely on instruction updates during a session are therefore also affected.
 - Asynchronous function calling is not supported with Gemini 3.1 in this integration; the model waits for tool results before continuing.
 - Affective dialog and proactive audio are not supported on Gemini 3.1 models.
 - Gemini 3.1 uses `thinkingLevel` values such as `minimal`, `low`, `medium`, and `high`, while Gemini 2.5 models use `thinkingBudget`.
 
-Basic voice conversations, tool calling, and audio input/output do work with Gemini 3.1. If you want to try it later, treat it as a flow redesign rather than a simple model swap.
+Basic voice conversations, tool calling, and audio input/output do work with Gemini 3.1 in this design. If you later need proactive greetings or other server-triggered utterances again, that will require a separate speech path or a broader flow redesign.

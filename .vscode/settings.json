@@ -3,6 +3,7 @@
     "command": true,
     "uv": true,
     "true": true,
-    "pnpm": true
+    "pnpm": true,
+    "lk": true
   }
 }

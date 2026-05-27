@@ -10,9 +10,11 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "download-files": "npx livekit-agents download-files",
     "dev": "tsx src/main.ts dev",
-    "start": "pnpm run build && node dist/main.js start"
+    "start": "node dist/main.js start"
   },
   "dependencies": {
     "@livekit/agents": "^1.4.4",
@@ -22,6 +24,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.19.17",
+    "prettier": "^3.6.2",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3"
   }
